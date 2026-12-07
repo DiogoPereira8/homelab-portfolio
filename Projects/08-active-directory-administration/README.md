@@ -1,0 +1,337 @@
+# Project 08 — Active Directory Administration: Users, Groups, OUs, Domain Join e File Share Permissions
+
+> Continuação prática do projeto de Active Directory do homelab, realizada em dezembro de 2026.
+
+## 1. Objetivo
+
+Depois de instalar e validar **AD DS, DNS e DHCP** no [Projeto 03](../03-windows-active-directory/), avancei para a administração diária do domínio `homelab.local`.
+
+Nesta fase, os objetivos foram:
+
+1. Criar uma conta administrativa dedicada.
+2. Criar grupos de segurança para administração e departamentos.
+3. Organizar os computadores em **Organizational Units (OUs)**.
+4. Definir uma convenção de nomes para os computadores.
+5. Adicionar um cliente Windows 11 ao domínio.
+6. Confirmar a criação e organização do objeto de computador no Active Directory.
+7. Começar a atribuir permissões de recursos partilhados através de grupos, em vez de utilizadores individuais.
+
+## 2. Ambiente utilizado
+
+| Componente | Configuração |
+|---|---|
+| Domínio | `homelab.local` |
+| NetBIOS | `HOMELAB` |
+| Domain Controller / DNS / DHCP | `172.16.10.10` |
+| Gateway planeado | `172.16.10.1` |
+| Cliente Windows | `PC-TI-01` |
+| Consola de administração | Active Directory Administrative Center |
+
+Este projeto reutiliza a infraestrutura criada no Projeto 03. Os clientes do domínio devem utilizar o DNS interno do Domain Controller para localizar corretamente os serviços do Active Directory.
+
+## 3. Estrutura lógica criada
+
+A organização passou a separar contas, grupos e computadores por função.
+
+```text
+homelab.local
+├── Utilizadores
+│   └── admin.homelab
+├── Grupos
+│   ├── homelab_admin
+│   ├── GG_Financeiro
+│   ├── GG_RH
+│   └── GG_IT
+└── Computadores
+    ├── Financeiro
+    ├── Recursos Humanos
+    └── TI
+        ├── PC-TI-01
+        └── PC-TI-02
+```
+
+A utilização de OUs permite organizar os objetos do domínio e, numa fase seguinte, ligar **Group Policy Objects (GPOs)** às OUs adequadas.
+
+## 4. Conta administrativa dedicada
+
+Criei a conta:
+
+```text
+admin.homelab
+```
+
+na OU **Utilizadores**.
+
+A ideia é separar uma conta privilegiada das contas normais de utilização diária. Esta separação reduz a necessidade de utilizar credenciais administrativas em tarefas comuns.
+
+Também criei o grupo:
+
+```text
+homelab_admin
+```
+
+como **Security Group** de âmbito **Global**, e adicionei `admin.homelab` como membro.
+
+![Criação da conta administrativa e associação ao grupo](images/01-admin-grupos.jpg)
+
+*Figura 1 — Criação de `admin.homelab`, associação ao grupo `homelab_admin` e visão dos grupos globais criados.*
+
+> **Nota de segurança:** a existência do grupo `homelab_admin` e a associação de `admin.homelab` estão documentadas nas capturas. Os privilégios efetivos dependem dos grupos nativos ou permissões a que `homelab_admin` estiver associado. Em ambientes reais deve aplicar-se o princípio do menor privilégio.
+
+## 5. Grupos por departamento
+
+Foram criados três grupos globais de segurança:
+
+| Grupo | Departamento | Utilização prevista |
+|---|---|---|
+| `GG_Financeiro` | Financeiro | Permissões de ficheiros, filtragem de políticas e recursos do departamento |
+| `GG_RH` | Recursos Humanos | Permissões de ficheiros, filtragem de políticas e recursos do departamento |
+| `GG_IT` | TI | Recursos e políticas destinadas à equipa técnica |
+
+A convenção `GG_` identifica **Global Groups**.
+
+A utilização de grupos permite atribuir permissões a uma função ou departamento uma única vez. Depois, basta adicionar ou remover utilizadores dos grupos correspondentes, evitando configurar permissões diretamente em cada conta.
+
+## 6. OUs para computadores
+
+Dentro da OU **Computadores**, foram criadas três OUs:
+
+- `Financeiro`
+- `Recursos Humanos`
+- `TI`
+
+![OUs e computadores organizados por departamento](images/02-ous-computadores.jpg)
+
+*Figura 2 — OUs departamentais em `Computadores` e os objetos `PC-TI-01` e `PC-TI-02` dentro da OU de TI.*
+
+### Convenção de nomes
+
+Adotei uma convenção simples:
+
+```text
+PC-<DEPARTAMENTO>-<NÚMERO>
+```
+
+Exemplos:
+
+```text
+PC-TI-01
+PC-TI-02
+PC-RH-01
+PC-FIN-01
+```
+
+Esta convenção permite identificar rapidamente a função e o departamento de cada equipamento.
+
+## 7. Adicionar o Windows 11 ao domínio
+
+O cliente Windows foi preparado com o nome:
+
+```text
+PC-TI-01
+```
+
+Para entrar no domínio, utilizei as propriedades do sistema:
+
+```text
+sysdm.cpl
+→ Nome do Computador
+→ Alterar
+→ Domínio
+→ homelab.local
+```
+
+Quando foram solicitadas credenciais com permissão para adicionar o computador ao domínio, utilizei a conta administrativa criada anteriormente.
+
+![Credenciais e confirmação da entrada no domínio](images/03-domain-join.jpg)
+
+*Figura 3 — Utilização de `admin.homelab` durante a adesão e confirmação “Bem-vindo ao domínio homelab.local”.*
+
+Depois da confirmação, o Windows indicou a necessidade de reiniciar o computador para aplicar a alteração.
+
+### Pré-requisitos importantes
+
+Antes de adicionar um Windows ao domínio, o cliente deve:
+
+- conseguir comunicar com o Domain Controller;
+- utilizar o DNS interno do domínio, neste laboratório `172.16.10.10`;
+- resolver `homelab.local`;
+- ter data e hora suficientemente sincronizadas para autenticação Kerberos;
+- possuir credenciais com permissão para realizar a adesão.
+
+## 8. Objeto do computador no Active Directory
+
+Depois da adesão, o computador passou a existir como objeto no Active Directory.
+
+O equipamento foi organizado na estrutura:
+
+```text
+Computadores
+└── TI
+    └── PC-TI-01
+```
+
+Esta organização será útil quando forem implementadas políticas diferentes por departamento.
+
+Por exemplo:
+
+```text
+OU=TI
+   ↓
+GPOs de TI
+   ↓
+PC-TI-01
+PC-TI-02
+```
+
+## 9. Permissões iniciais de partilha
+
+Também comecei a testar o controlo de acesso a recursos partilhados através de grupos.
+
+Na captura abaixo, o grupo `GG_Global` aparece nas **Share Permissions** com permissão **Read**.
+
+![Permissão de partilha atribuída através de grupo](images/04-share-permissions.jpg)
+
+*Figura 4 — Exemplo de permissão de leitura atribuída a um grupo em vez de diretamente a utilizadores.*
+
+O princípio utilizado é:
+
+```text
+Utilizador
+    ↓
+Grupo do Active Directory
+    ↓
+Permissão no recurso
+```
+
+Isto simplifica a administração quando existem vários utilizadores.
+
+### Share permissions vs. NTFS
+
+Num File Server Windows existem duas camadas importantes:
+
+1. **Share Permissions** — controlam o acesso através da partilha SMB.
+2. **NTFS Permissions** — controlam o acesso ao sistema de ficheiros.
+
+A permissão efetiva resulta da combinação destas duas camadas. Por isso, a captura acima comprova a configuração inicial da **Share Permission**, mas não documenta ainda toda a configuração NTFS.
+
+## 10. Evolução para AGDLP
+
+Para aproximar o laboratório de uma estrutura empresarial, a próxima evolução será utilizar o modelo **AGDLP**:
+
+```text
+Accounts
+   ↓
+Global Groups
+   ↓
+Domain Local Groups
+   ↓
+Permissions
+```
+
+Exemplo para o Financeiro:
+
+```text
+utilizador
+    ↓
+GG_Financeiro
+    ↓
+DL_Financeiro_RW
+    ↓
+\\Servidor\Financeiro
+```
+
+Desta forma, os grupos globais representam utilizadores/departamentos e os grupos Domain Local representam permissões sobre recursos.
+
+## 11. Testes recomendados
+
+Para validar esta fase podem ser utilizados comandos como:
+
+```cmd
+whoami
+whoami /groups
+echo %USERDOMAIN%
+nltest /dsgetdc:homelab.local
+gpresult /r
+nslookup homelab.local
+```
+
+Também devem ser realizados testes funcionais:
+
+- iniciar sessão com uma conta do domínio;
+- confirmar que o computador aparece na OU correta;
+- testar acesso permitido a uma partilha;
+- testar acesso negado com um utilizador sem o grupo necessário;
+- confirmar que alterações de pertença a grupos produzem o comportamento esperado após nova autenticação.
+
+Estes comandos e testes são apresentados como validações recomendadas; as capturas deste projeto documentam principalmente a criação dos objetos, a entrada no domínio e a configuração inicial da partilha.
+
+## 12. Competências praticadas
+
+Neste exercício pratiquei:
+
+- administração de **Active Directory Domain Services**;
+- criação e organização de utilizadores;
+- criação de **Security Groups**;
+- desenho de grupos por departamento;
+- criação de **Organizational Units**;
+- convenções de nomenclatura de equipamentos;
+- adesão de Windows 11 a um domínio;
+- gestão de objetos de computador;
+- utilização de grupos para permissões;
+- conceitos de permissões SMB e NTFS;
+- preparação para Group Policy e AGDLP.
+
+## 13. Considerações de segurança
+
+- Utilizar uma conta administrativa separada da conta de utilização diária.
+- Evitar adicionar utilizadores diretamente a grupos altamente privilegiados sem necessidade.
+- Atribuir permissões a grupos, não individualmente a cada utilizador.
+- Aplicar o princípio do menor privilégio.
+- Fazer backup/snapshot antes de alterações críticas de infraestrutura.
+- Testar permissões com contas de departamentos diferentes.
+- Não utilizar contas administrativas para navegação ou tarefas comuns quando isso não é necessário.
+
+## 14. Estado atual
+
+### Concluído
+
+- [x] conta `admin.homelab` criada
+- [x] grupo `homelab_admin` criado
+- [x] `admin.homelab` associado ao grupo administrativo
+- [x] grupos `GG_Financeiro`, `GG_RH` e `GG_IT` criados
+- [x] OUs `Financeiro`, `Recursos Humanos` e `TI` criadas
+- [x] convenção de nomes para computadores definida
+- [x] `PC-TI-01` adicionado ao domínio `homelab.local`
+- [x] objeto `PC-TI-01` organizado na OU de TI
+- [x] teste inicial de permissão de partilha através de grupo
+
+### Próximas etapas
+
+- [ ] criar partilhas dedicadas para Financeiro, RH e TI
+- [ ] configurar permissões NTFS com grupos dedicados
+- [ ] implementar grupos Domain Local e modelo AGDLP
+- [ ] mapear drives automaticamente através de GPO
+- [ ] criar GPOs diferentes por departamento
+- [ ] testar acessos permitidos e negados entre departamentos
+- [ ] documentar os resultados dos testes
+
+## 15. Próximo passo
+
+A próxima fase será combinar a estrutura já criada com **Group Policy** e **File Server**:
+
+```text
+Utilizador entra no domínio
+        ↓
+AD identifica grupo/departamento
+        ↓
+GPO é aplicada à OU
+        ↓
+Drive de rede é mapeada
+        ↓
+Permissões NTFS controlam o acesso
+```
+
+---
+
+[Projeto 03 — Windows Server, AD DS, DNS e DHCP](../03-windows-active-directory/) · [Projeto pfSense](../07-pfsense-firewall-dhcp-dns/) · [Voltar aos projetos](../)

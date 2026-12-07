@@ -283,9 +283,13 @@ nslookup homelab.local
 
 O scope ficou ativo e os clientes passaram a receber configuração de rede automaticamente.
 
-## 12. Próximo passo
+## 12. Continuação do projeto
 
-Com **AD DS + DNS + DHCP** operacionais, o próximo passo é adicionar um Windows cliente ao domínio:
+Com **AD DS + DNS + DHCP** operacionais, a fase seguinte foi avançar para a administração prática do domínio: criação de contas e grupos, organização por OUs e adesão de clientes Windows.
+
+Esta continuação está documentada no **[Projeto 08 — Active Directory Administration](../08-active-directory-administration/)**.
+
+O fluxo inicialmente planeado foi:
 
 ```text
 Cliente recebe IP por DHCP
@@ -330,12 +334,13 @@ Depois será possível testar:
 ### Próximas etapas
 
 - [ ] integrar definitivamente a VLAN com pfSense
-- [ ] adicionar Windows cliente ao domínio
-- [ ] criar utilizadores e grupos de teste
+- [x] adicionar Windows cliente ao domínio
+- [x] criar utilizadores e grupos de teste
+- [x] organizar computadores por OUs departamentais
 - [ ] aplicar GPOs
-- [ ] testar autenticação no domínio
+- [x] testar autenticação e adesão de cliente ao domínio
 - [ ] documentar políticas e permissões
 
 ---
 
-[Voltar aos projetos](../) · [Projeto pfSense](../07-pfsense-firewall-dhcp-dns/)
+[Voltar aos projetos](../) · [Projeto 08 — Administração do Active Directory](../08-active-directory-administration/) · [Projeto pfSense](../07-pfsense-firewall-dhcp-dns/)
