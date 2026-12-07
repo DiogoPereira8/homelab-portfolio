@@ -72,9 +72,13 @@ homelab_admin
 
 como **Security Group** de âmbito **Global**, e adicionei `admin.homelab` como membro.
 
-![Criação da conta administrativa e associação ao grupo](images/01-admin-grupos.jpg)
+![Criação da conta administrativa admin.homelab](images/01-admin-account.webp)
 
-*Figura 1 — Criação de `admin.homelab`, associação ao grupo `homelab_admin` e visão dos grupos globais criados.*
+*Figura 1 — Criação da conta administrativa dedicada `admin.homelab` na OU `Utilizadores`.*
+
+![admin.homelab como membro de homelab_admin](images/04-admin-group-member.webp)
+
+*Figura 2 — Confirmação de que `admin.homelab` foi adicionado como membro do grupo de segurança global `homelab_admin`.*
 
 > **Nota de segurança:** a existência do grupo `homelab_admin` e a associação de `admin.homelab` estão documentadas nas capturas. Os privilégios efetivos dependem dos grupos nativos ou permissões a que `homelab_admin` estiver associado. Em ambientes reais deve aplicar-se o princípio do menor privilégio.
 
@@ -100,9 +104,9 @@ Dentro da OU **Computadores**, foram criadas três OUs:
 - `Recursos Humanos`
 - `TI`
 
-![OUs e computadores organizados por departamento](images/02-ous-computadores.jpg)
+![OUs de computadores organizadas por departamento](images/06-computer-ous.webp)
 
-*Figura 2 — OUs departamentais em `Computadores` e os objetos `PC-TI-01` e `PC-TI-02` dentro da OU de TI.*
+*Figura 3 — OUs `Financeiro`, `Recursos Humanos` e `TI` criadas dentro da OU `Computadores`.*
 
 ### Convenção de nomes
 
@@ -143,9 +147,9 @@ sysdm.cpl
 
 Quando foram solicitadas credenciais com permissão para adicionar o computador ao domínio, utilizei a conta administrativa criada anteriormente.
 
-![Credenciais e confirmação da entrada no domínio](images/03-domain-join.jpg)
+![Confirmação da entrada no domínio homelab.local](images/12-domain-join-success.webp)
 
-*Figura 3 — Utilização de `admin.homelab` durante a adesão e confirmação “Bem-vindo ao domínio homelab.local”.*
+*Figura 4 — Confirmação “Bem-vindo ao domínio homelab.local”, demonstrando que o cliente foi adicionado ao domínio com sucesso.*
 
 Depois da confirmação, o Windows indicou a necessidade de reiniciar o computador para aplicar a alteração.
 
@@ -190,9 +194,9 @@ Também comecei a testar o controlo de acesso a recursos partilhados através de
 
 Na captura abaixo, o grupo `GG_Global` aparece nas **Share Permissions** com permissão **Read**.
 
-![Permissão de partilha atribuída através de grupo](images/04-share-permissions.jpg)
+![Permissão de partilha atribuída através de grupo](images/13-share-permissions.webp)
 
-*Figura 4 — Exemplo de permissão de leitura atribuída a um grupo em vez de diretamente a utilizadores.*
+*Figura 5 — Grupo `GG_Global` configurado nas Share Permissions com permissão `Read`, em vez de atribuir a permissão diretamente a utilizadores individuais.*
 
 O princípio utilizado é:
 
