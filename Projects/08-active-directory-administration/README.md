@@ -401,7 +401,7 @@ Também devem ser realizados testes funcionais:
 - testar acesso negado com um utilizador sem o grupo necessário;
 - confirmar que alterações de pertença a grupos produzem o comportamento esperado após nova autenticação.
 
-Estes comandos e testes são apresentados como validações recomendadas; as capturas deste projeto documentam principalmente a criação dos objetos, a entrada no domínio e a configuração inicial da partilha.
+Estes comandos complementam as validações já documentadas: criação dos objetos, entrada no domínio, configuração da partilha, aplicação da GPO de atalhos e alteração obrigatória da palavra-passe no primeiro login.
 
 ## 12. Competências praticadas
 
