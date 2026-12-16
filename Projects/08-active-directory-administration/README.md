@@ -14,7 +14,9 @@ Nesta fase, os objetivos foram:
 4. Definir uma convenção de nomes para os computadores.
 5. Adicionar um cliente Windows 11 ao domínio.
 6. Confirmar a criação e organização do objeto de computador no Active Directory.
-7. Começar a atribuir permissões de recursos partilhados através de grupos, em vez de utilizadores individuais.
+7. Criar e publicar uma pasta partilhada por SMB, atribuindo acesso através de grupos do Active Directory.
+8. Criar uma GPO para disponibilizar um atalho para os ficheiros partilhados aos utilizadores.
+9. Validar o primeiro início de sessão de um utilizador do domínio e a alteração obrigatória da palavra-passe.
 
 ## 2. Ambiente utilizado
 
@@ -188,36 +190,167 @@ PC-TI-01
 PC-TI-02
 ```
 
-## 9. Permissões iniciais de partilha
+## 9. File Share, permissões e distribuição por GPO
 
-Também comecei a testar o controlo de acesso a recursos partilhados através de grupos.
+Nesta fase foi criado um recurso partilhado no próprio Windows Server para testar um cenário semelhante ao de um **File Server** empresarial.
 
-Na captura abaixo, o grupo `GG_Global` aparece nas **Share Permissions** com permissão **Read**.
+> Neste homelab, o Domain Controller está também a desempenhar temporariamente a função de File Server. Em produção, seria preferível separar estas funções num servidor membro dedicado.
+
+### 9.1 Criação da pasta partilhada
+
+Foi criada a pasta:
+
+```text
+E:\Share\share_file
+```
+
+e ativada a partilha SMB. Na configuração mais recente, o caminho de rede apresentado pelo Windows é:
+
+```text
+\\HOMELAB\share_file
+```
+
+A partilha permite que os utilizadores do domínio acedam ao mesmo recurso através da rede, sem depender do caminho local do disco do servidor.
+
+### 9.2 Acesso através do grupo `GG_Global`
+
+Em vez de conceder acesso individualmente a cada utilizador, foi utilizado o grupo de segurança:
+
+```text
+GG_Global
+```
+
+com permissão **Read** na partilha.
 
 ![Permissão de partilha atribuída através de grupo](images/13-share-permissions.webp)
 
-*Figura 5 — Grupo `GG_Global` configurado nas Share Permissions com permissão `Read`, em vez de atribuir a permissão diretamente a utilizadores individuais.*
+*Figura 5 — Grupo `GG_Global` configurado nas Share Permissions com permissão `Read`.*
 
-O princípio utilizado é:
+A lógica utilizada é:
 
 ```text
-Utilizador
-    ↓
-Grupo do Active Directory
-    ↓
-Permissão no recurso
+Utilizador do domínio
+        ↓
+     GG_Global
+        ↓
+  Share Permission
+        ↓
+\\HOMELAB\share_file
 ```
 
-Isto simplifica a administração quando existem vários utilizadores.
+Isto simplifica a administração: para dar acesso a um novo utilizador, basta adicioná-lo ao grupo adequado, sem alterar diretamente as permissões da pasta para cada conta.
 
-### Share permissions vs. NTFS
+### 9.3 Share Permissions e NTFS Permissions
 
-Num File Server Windows existem duas camadas importantes:
+Num File Server Windows existem duas camadas de controlo:
 
-1. **Share Permissions** — controlam o acesso através da partilha SMB.
-2. **NTFS Permissions** — controlam o acesso ao sistema de ficheiros.
+1. **Share Permissions** — controlam o acesso quando o recurso é utilizado através da rede SMB.
+2. **NTFS Permissions** — controlam o acesso diretamente no sistema de ficheiros.
 
-A permissão efetiva resulta da combinação destas duas camadas. Por isso, a captura acima comprova a configuração inicial da **Share Permission**, mas não documenta ainda toda a configuração NTFS.
+A permissão efetiva resulta da combinação das duas. Nesta fase foi documentada principalmente a atribuição de acesso pela partilha; uma evolução futura será criar grupos de leitura e escrita dedicados e aplicar também permissões NTFS de forma mais granular.
+
+### 9.4 GPO para disponibilizar um atalho aos utilizadores
+
+Depois de publicar o recurso, foi criada a GPO:
+
+```text
+Atalho pastas partilhadas
+```
+
+A GPO foi ligada à OU:
+
+```text
+Utilizadores
+```
+
+e mantém **Authenticated Users** no *Security Filtering*, permitindo que os utilizadores abrangidos pela OU processem a política.
+
+A configuração foi feita em:
+
+```text
+User Configuration
+└── Preferences
+    └── Windows Settings
+        └── Shortcuts
+```
+
+Foi criado um shortcut chamado:
+
+```text
+Shared Files
+```
+
+com:
+
+```text
+Action: Update
+Target type: File System Object
+Location: Desktop
+```
+
+Nas capturas desta primeira implementação, o **Target path** aparece configurado como:
+
+```text
+\\Homelab-share
+```
+
+Mais tarde, após a reconstrução do servidor, a partilha foi documentada com o caminho `\\HOMELAB\share_file`. Isto mostra a evolução do laboratório e a necessidade de atualizar GPOs sempre que o nome do servidor ou o caminho SMB muda.
+
+O objetivo da política é evitar configurar manualmente o acesso em cada computador: o utilizador inicia sessão no domínio e recebe automaticamente um atalho no ambiente de trabalho para o recurso de rede.
+
+### 9.5 Primeiro login e alteração obrigatória da palavra-passe
+
+Também foi validado o início de sessão do utilizador de domínio:
+
+```text
+HOMELAB\diogo.pereira
+```
+
+A conta estava configurada para obrigar a alteração da palavra-passe no primeiro login. O Windows apresentou a mensagem:
+
+```text
+É necessário alterar a palavra-passe do utilizador antes do início de sessão.
+```
+
+O utilizador introduziu a palavra-passe atual, definiu uma nova palavra-passe e recebeu a confirmação:
+
+```text
+A sua palavra-passe foi alterada.
+```
+
+Este teste confirmou o fluxo típico de onboarding:
+
+```text
+Administrador cria a conta
+        ↓
+Utilizador recebe password temporária
+        ↓
+Primeiro login no domínio
+        ↓
+Alteração obrigatória da password
+        ↓
+Sessão normal com credenciais pessoais
+```
+
+### 9.6 Fluxo completo implementado
+
+No final, o funcionamento desta fase pode ser resumido assim:
+
+```text
+Active Directory
+     ↓
+Utilizador pertence ao grupo
+     ↓
+GPO aplicada à OU Utilizadores
+     ↓
+Atalho Shared Files no Desktop
+     ↓
+Partilha SMB no Windows Server
+     ↓
+Permissões definem o acesso
+```
+
+Esta implementação liga **Active Directory, grupos de segurança, Group Policy e File Sharing** num único fluxo administrativo.
 
 ## 10. Evolução para AGDLP
 
@@ -284,7 +417,12 @@ Neste exercício pratiquei:
 - gestão de objetos de computador;
 - utilização de grupos para permissões;
 - conceitos de permissões SMB e NTFS;
-- preparação para Group Policy e AGDLP.
+- criação e publicação de uma partilha SMB;
+- atribuição de acesso através de grupos do Active Directory;
+- criação e ligação de uma GPO à OU `Utilizadores`;
+- criação de atalhos por Group Policy Preferences;
+- validação do primeiro login e alteração obrigatória da palavra-passe;
+- preparação para AGDLP.
 
 ## 13. Considerações de segurança
 
@@ -308,21 +446,28 @@ Neste exercício pratiquei:
 - [x] convenção de nomes para computadores definida
 - [x] `PC-TI-01` adicionado ao domínio `homelab.local`
 - [x] objeto `PC-TI-01` organizado na OU de TI
-- [x] teste inicial de permissão de partilha através de grupo
+- [x] pasta `share_file` criada e publicada por SMB
+- [x] grupo `GG_Global` utilizado para controlar o acesso à partilha
+- [x] GPO `Atalho pastas partilhadas` criada
+- [x] GPO ligada à OU `Utilizadores`
+- [x] shortcut `Shared Files` configurado através de Group Policy Preferences
+- [x] primeiro login de utilizador do domínio validado
+- [x] alteração obrigatória da palavra-passe validada
 
 ### Próximas etapas
 
 - [ ] criar partilhas dedicadas para Financeiro, RH e TI
 - [ ] configurar permissões NTFS com grupos dedicados
 - [ ] implementar grupos Domain Local e modelo AGDLP
-- [ ] mapear drives automaticamente através de GPO
+- [ ] atualizar o Target path da GPO para o caminho SMB definitivo do servidor atual
+- [ ] mapear drives automaticamente através de GPO, além do shortcut já criado
 - [ ] criar GPOs diferentes por departamento
 - [ ] testar acessos permitidos e negados entre departamentos
 - [ ] documentar os resultados dos testes
 
 ## 15. Próximo passo
 
-A próxima fase será combinar a estrutura já criada com **Group Policy** e **File Server**:
+A próxima fase será evoluir a integração já criada entre **Group Policy** e **File Server**, aplicando permissões mais granulares por departamento:
 
 ```text
 Utilizador entra no domínio
